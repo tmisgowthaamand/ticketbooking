@@ -151,15 +151,15 @@ const Profile = () => {
         {/* Stats Cards */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           <Card className="p-4 text-center">
-            <p className="text-2xl font-bold text-[#E63946]">24</p>
+            <p className="text-2xl font-bold text-[#E63946]">{userStats.totalTrips}</p>
             <p className="text-xs text-gray-600 mt-1">Trips</p>
           </Card>
           <Card className="p-4 text-center">
-            <p className="text-2xl font-bold text-[#F77F00]">₹840</p>
+            <p className="text-2xl font-bold text-[#F77F00]">₹{userStats.totalSpent}</p>
             <p className="text-xs text-gray-600 mt-1">Spent</p>
           </Card>
           <Card className="p-4 text-center">
-            <p className="text-2xl font-bold text-[#06A77D]">₹120</p>
+            <p className="text-2xl font-bold text-[#06A77D]">₹{userStats.totalSaved}</p>
             <p className="text-xs text-gray-600 mt-1">Saved</p>
           </Card>
         </div>
