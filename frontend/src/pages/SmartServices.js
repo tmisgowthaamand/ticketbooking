@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { ArrowLeft, Home, Droplet, Zap, ParkingCircle, Building2, FileText } from 'lucide-react';
 import { smartServices } from '../mockData';
+import { paySmartService, getPaymentHistory } from '../services/api';
 import * as Icons from 'lucide-react';
 import BottomNav from '../components/BottomNav';
 import { toast } from 'sonner';
@@ -14,6 +15,20 @@ const SmartServices = () => {
   const [selectedService, setSelectedService] = useState(null);
   const [billNumber, setBillNumber] = useState('');
   const [amount, setAmount] = useState('');
+  const [paymentHistory, setPaymentHistory] = useState([]);
+
+  useEffect(() => {
+    fetchPaymentHistory();
+  }, []);
+
+  const fetchPaymentHistory = async () => {
+    try {
+      const history = await getPaymentHistory();
+      setPaymentHistory(history.slice(0, 2));
+    } catch (error) {
+      console.error('Error loading payment history:', error);
+    }
+  };
 
   const handleServiceClick = (service) => {
     setSelectedService(service);
