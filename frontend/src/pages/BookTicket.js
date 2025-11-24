@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { ArrowLeft, IndianRupee, CreditCard, Smartphone, Wallet } from 'lucide-react';
 import { transportModes } from '../mockData';
+import { bookTicket } from '../services/api';
 import * as Icons from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -20,13 +21,29 @@ const BookTicket = () => {
     { id: 'wallet', name: 'Wallet', icon: Wallet, color: '#F77F00' }
   ];
 
-  const handleBookTicket = () => {
+  const handleBookTicket = async () => {
     setProcessing(true);
-    setTimeout(() => {
-      setProcessing(false);
+    try {
+      const ticketData = {
+        from: from || 'Chennai Central',
+        to: to || 'T Nagar',
+        mode: route?.modes?.[0] || 'metro',
+        fare: 1,
+        date: new Date().toISOString().split('T')[0],
+        time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        paymentMethod: paymentMethod,
+        routeDetails: route
+      };
+      
+      await bookTicket(ticketData);
       toast.success('Ticket booked successfully!');
       navigate('/my-tickets');
-    }, 2000);
+    } catch (error) {
+      toast.error('Error booking ticket');
+      console.error(error);
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const totalFare = route?.fare || 40;
