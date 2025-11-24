@@ -124,40 +124,40 @@ const SmartServices = () => {
           <div className="mt-8">
             <h2 className="text-lg font-bold text-gray-900 mb-4">Recent Payments</h2>
             <div className="space-y-3">
-              <Card className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-[#E63946]/10 flex items-center justify-center">
-                      <Home className="w-6 h-6 text-[#E63946]" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-900">Property Tax</p>
-                      <p className="text-sm text-gray-500">Jan 15, 2025</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-gray-900">₹5,000</p>
-                    <p className="text-xs text-green-600">Paid</p>
-                  </div>
-                </div>
-              </Card>
-              <Card className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-[#06A77D]/10 flex items-center justify-center">
-                      <Droplet className="w-6 h-6 text-[#06A77D]" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-900">Water Bill</p>
-                      <p className="text-sm text-gray-500">Jan 10, 2025</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-gray-900">₹450</p>
-                    <p className="text-xs text-green-600">Paid</p>
-                  </div>
-                </div>
-              </Card>
+              {paymentHistory.length > 0 ? (
+                paymentHistory.map((payment) => {
+                  const service = smartServices.find(s => 
+                    s.name.toLowerCase().includes(payment.serviceType.replace('_', ' '))
+                  ) || smartServices[0];
+                  const IconComponent = Icons[service.icon];
+                  return (
+                    <Card key={payment.id} className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div 
+                            className="w-12 h-12 rounded-xl flex items-center justify-center"
+                            style={{ backgroundColor: `${service.color}10` }}
+                          >
+                            <IconComponent className="w-6 h-6" style={{ color: service.color }} />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-gray-900">{payment.serviceName}</p>
+                            <p className="text-sm text-gray-500">{payment.date}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-gray-900">₹{payment.amount}</p>
+                          <p className="text-xs text-green-600">Paid</p>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })
+              ) : (
+                <Card className="p-8 text-center">
+                  <p className="text-gray-500">No payment history</p>
+                </Card>
+              )}
             </div>
           </div>
         </div>
