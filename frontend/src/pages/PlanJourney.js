@@ -4,9 +4,11 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { ArrowLeft, MapPin, Clock, IndianRupee, TrendingUp, Navigation } from 'lucide-react';
-import { mockRoutes, transportModes, locations } from '../mockData';
+import { transportModes } from '../mockData';
+import { getLocations, searchRoutes } from '../services/api';
 import * as Icons from 'lucide-react';
 import BottomNav from '../components/BottomNav';
+import { toast } from 'sonner';
 
 const PlanJourney = () => {
   const navigate = useNavigate();
@@ -17,6 +19,20 @@ const PlanJourney = () => {
   const [searching, setSearching] = useState(false);
   const [showFromSuggestions, setShowFromSuggestions] = useState(false);
   const [showToSuggestions, setShowToSuggestions] = useState(false);
+  const [locations, setLocations] = useState([]);
+
+  useEffect(() => {
+    fetchLocations();
+  }, []);
+
+  const fetchLocations = async () => {
+    try {
+      const locs = await getLocations();
+      setLocations(locs);
+    } catch (error) {
+      console.error('Error loading locations:', error);
+    }
+  };
 
   const filteredFromLocations = locations.filter(loc =>
     loc.toLowerCase().includes(fromLocation.toLowerCase())
@@ -26,14 +42,25 @@ const PlanJourney = () => {
     loc.toLowerCase().includes(toLocation.toLowerCase())
   );
 
-  const handleSearch = () => {
-    if (!fromLocation || !toLocation) return;
+  const handleSearch = async () => {
+    if (!fromLocation || !toLocation) {
+      toast.error('Please enter both locations');
+      return;
+    }
     
     setSearching(true);
-    setTimeout(() => {
-      setRoutes(mockRoutes);
+    try {
+      const foundRoutes = await searchRoutes(fromLocation, toLocation);
+      setRoutes(foundRoutes);
+      if (foundRoutes.length === 0) {
+        toast.info('No routes found');
+      }
+    } catch (error) {
+      toast.error('Error searching routes');
+      console.error(error);
+    } finally {
       setSearching(false);
-    }, 1000);
+    }
   };
 
   const handleSelectRoute = (route) => {
@@ -235,7 +262,7 @@ const PlanJourney = () => {
           </Card>
         ))}
 
-        {routes.length === 0 && fromLocation && toLocation && !searching && (
+        {routes.length === 0 && !searching && (
           <Card className="p-8 text-center">
             <div className="text-gray-400 mb-2">
               <MapPin className="w-12 h-12 mx-auto" />
