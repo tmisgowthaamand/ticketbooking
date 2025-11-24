@@ -48,9 +48,16 @@ const Profile = () => {
     }
   };
 
-  const handleSaveProfile = () => {
-    toast.success('Profile updated successfully!');
-    setIsEditing(false);
+  const handleSaveProfile = async () => {
+    try {
+      await updateUser(profile);
+      toast.success('Profile updated successfully!');
+      setIsEditing(false);
+      fetchUserData();
+    } catch (error) {
+      toast.error('Error updating profile');
+      console.error(error);
+    }
   };
 
   const handleLogout = () => {
