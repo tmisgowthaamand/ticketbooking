@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { ArrowLeft, QrCode, MapPin, Clock, Calendar, Download, Share2 } from 'lucide-react';
-import { mockTickets, transportModes } from '../mockData';
+import { transportModes } from '../mockData';
+import { getUserTickets } from '../services/api';
 import * as Icons from 'lucide-react';
 import BottomNav from '../components/BottomNav';
 import { toast } from 'sonner';
@@ -12,9 +13,27 @@ import { toast } from 'sonner';
 const MyTickets = () => {
   const navigate = useNavigate();
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const activeTickets = mockTickets.filter(t => t.status === 'active');
-  const pastTickets = mockTickets.filter(t => t.status === 'completed');
+  useEffect(() => {
+    fetchTickets();
+  }, []);
+
+  const fetchTickets = async () => {
+    try {
+      const userTickets = await getUserTickets();
+      setTickets(userTickets);
+    } catch (error) {
+      console.error('Error loading tickets:', error);
+      toast.error('Error loading tickets');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const activeTickets = tickets.filter(t => t.status === 'active');
+  const pastTickets = tickets.filter(t => t.status === 'completed');
 
   const handleShowQR = (ticket) => {
     setSelectedTicket(ticket);
