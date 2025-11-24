@@ -48,11 +48,28 @@ const SmartServices = () => {
     }
   };
 
-  const handlePayBill = () => {
-    toast.success(`Payment of ₹${amount} successful!`);
-    setSelectedService(null);
-    setBillNumber('');
-    setAmount('');
+  const handlePayBill = async () => {
+    try {
+      const paymentData = {
+        serviceType: selectedService.id === 1 ? 'property_tax' : 
+                     selectedService.id === 2 ? 'water_bill' :
+                     selectedService.id === 3 ? 'electricity_bill' : 'parking_fee',
+        serviceName: selectedService.name,
+        billNumber,
+        amount: parseInt(amount),
+        paymentMethod: 'upi'
+      };
+      
+      await paySmartService(paymentData);
+      toast.success(`Payment of ₹${amount} successful!`);
+      setSelectedService(null);
+      setBillNumber('');
+      setAmount('');
+      fetchPaymentHistory();
+    } catch (error) {
+      toast.error('Payment failed');
+      console.error(error);
+    }
   };
 
   return (
