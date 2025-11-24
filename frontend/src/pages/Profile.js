@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
 import { ArrowLeft, User, Mail, Phone, Bell, Globe, Lock, HelpCircle, LogOut, ChevronRight, Edit2 } from 'lucide-react';
+import { getUser, updateUser } from '../services/api';
 import BottomNav from '../components/BottomNav';
 import { toast } from 'sonner';
 
@@ -12,12 +13,40 @@ const Profile = () => {
   const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState({
-    name: 'Rajesh Kumar',
-    email: 'rajesh.kumar@email.com',
-    phone: '+91 98765 43210'
+    name: '',
+    email: '',
+    phone: ''
+  });
+  const [userStats, setUserStats] = useState({
+    totalTrips: 0,
+    totalSpent: 0,
+    totalSaved: 0
   });
   const [notifications, setNotifications] = useState(true);
   const [language, setLanguage] = useState('English');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUserData();
+  }, []);
+
+  const fetchUserData = async () => {
+    try {
+      const userData = await getUser();
+      setProfile({
+        name: userData.name,
+        email: userData.email,
+        phone: userData.phone
+      });
+      setUserStats(userData.stats);
+      setNotifications(userData.preferences.notifications);
+      setLanguage(userData.preferences.language);
+    } catch (error) {
+      console.error('Error loading user data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSaveProfile = () => {
     toast.success('Profile updated successfully!');
