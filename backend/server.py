@@ -1,15 +1,20 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
 from typing import List
-import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
+from models import (
+    User, UserCreate, UserUpdate,
+    Ticket, TicketCreate,
+    SmartServicePayment, SmartServicePaymentCreate,
+    Route
+)
+from data import LOCATIONS, generate_routes
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +24,143 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Collections
+users_collection = db.users
+tickets_collection = db.tickets
+payments_collection = db.smart_service_payments
+
+# Create the main app
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Default user ID for demo
+DEFAULT_USER_ID = "user_demo123"
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# Initialize default user on startup
+@app.on_event("startup")
+async def startup_event():
+    # Create default user if not exists
+    existing_user = await users_collection.find_one({"userId": DEFAULT_USER_ID})
+    if not existing_user:
+        default_user = User(
+            userId=DEFAULT_USER_ID,
+            name="Rajesh Kumar",
+            email="rajesh.kumar@email.com",
+            phone="+91 98765 43210",
+            stats={"totalTrips": 24, "totalSpent": 840, "totalSaved": 120}
+        )
+        await users_collection.insert_one(default_user.dict())
+        logging.info("Default user created")
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Chennai One API", "version": "1.0.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+# Locations API
+@api_router.get("/locations")
+async def get_locations():
+    return {"locations": LOCATIONS}
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+# Routes Search API
+@api_router.post("/routes/search")
+async def search_routes(from_location: str, to_location: str):
+    if not from_location or not to_location:
+        raise HTTPException(status_code=400, detail="From and To locations are required")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    routes = generate_routes(from_location, to_location)
+    return {"routes": routes}
+
+# Ticket Booking API
+@api_router.post("/tickets/book", response_model=Ticket)
+async def book_ticket(ticket_data: TicketCreate):
+    # Create ticket
+    ticket = Ticket(**ticket_data.dict())
     
-    return status_checks
+    # Insert into database
+    await tickets_collection.insert_one(ticket.dict(by_alias=True))
+    
+    # Update user stats
+    await users_collection.update_one(
+        {"userId": ticket_data.userId},
+        {
+            "$inc": {
+                "stats.totalTrips": 1,
+                "stats.totalSpent": ticket_data.fare,
+                "stats.totalSaved": max(0, 40 - ticket_data.fare)
+            }
+        }
+    )
+    
+    return ticket
+
+# Get User Tickets
+@api_router.get("/tickets/user/{user_id}")
+async def get_user_tickets(user_id: str):
+    tickets = await tickets_collection.find({"userId": user_id}).sort("createdAt", -1).to_list(100)
+    return {"tickets": tickets}
+
+# Get Single Ticket
+@api_router.get("/tickets/{ticket_id}")
+async def get_ticket(ticket_id: str):
+    ticket = await tickets_collection.find_one({"id": ticket_id})
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return ticket
+
+# Smart Services Payment
+@api_router.post("/smart-services/pay", response_model=SmartServicePayment)
+async def pay_smart_service(payment_data: SmartServicePaymentCreate):
+    # Create payment
+    payment = SmartServicePayment(
+        **payment_data.dict(),
+        date=datetime.now().strftime("%Y-%m-%d")
+    )
+    
+    # Insert into database
+    await payments_collection.insert_one(payment.dict())
+    
+    return payment
+
+# Get Smart Services Payment History
+@api_router.get("/smart-services/history/{user_id}")
+async def get_payment_history(user_id: str):
+    payments = await payments_collection.find({"userId": user_id}).sort("createdAt", -1).to_list(100)
+    return {"payments": payments}
+
+# User Profile APIs
+@api_router.get("/user/{user_id}", response_model=User)
+async def get_user(user_id: str):
+    user = await users_collection.find_one({"userId": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return User(**user)
+
+@api_router.put("/user/{user_id}", response_model=User)
+async def update_user(user_id: str, user_data: UserUpdate):
+    # Update user
+    update_data = {k: v for k, v in user_data.dict().items() if v is not None}
+    update_data["updatedAt"] = datetime.utcnow()
+    
+    result = await users_collection.update_one(
+        {"userId": user_id},
+        {"$set": update_data}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    user = await users_collection.find_one({"userId": user_id})
+    return User(**user)
+
+# Create User
+@api_router.post("/user/create", response_model=User)
+async def create_user(user_data: UserCreate):
+    user = User(**user_data.dict())
+    await users_collection.insert_one(user.dict())
+    return user
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -72,7 +168,7 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
